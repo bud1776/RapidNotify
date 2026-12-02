@@ -163,12 +163,16 @@ class ListenerService : Service() {
                 Prefs.setSince(ctx, id)
                 if (MessageStore.contains(ctx, id)) return
                 val text = o.optString("message")
+                val priority = o.optInt("priority", 3)
+                val tags = o.optJSONArray("tags")
+                val tagged = tags != null && (0 until tags.length()).any { tags.optString(it) == Ntfy.TAG_URGENT }
                 val m = Message(
                     id = id,
                     time = o.optLong("time", System.currentTimeMillis() / 1000) * 1000,
                     text = text,
-                    priority = o.optInt("priority", 3),
+                    priority = priority,
                     mine = Sender.isOwnPending(text),
+                    urgent = tagged || priority >= Ntfy.PRIORITY_URGENT,
                 )
                 if (MessageStore.add(ctx, m) && !m.mine) {
                     wakeScreenBriefly()

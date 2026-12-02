@@ -9,19 +9,25 @@ Allow "Install unknown apps" for the app you open it with (browser, Files, Signa
 
 ## Features
 
-- **Big red button.** Open the app and tap to send your pre-written emergency message to the whole group at urgent priority.
-- **Home screen widget.** A single 1×1 button that sends the alert without opening the app.
+- **Big red button.** Open the app and tap to send your pre-written emergency message to the whole group.
+- **Home screen widget.** A round 1×1 button that sends the alert without opening the app (Settings → Add alert widget to home screen).
 - **Typed messages** to the group.
 - **Your name** goes in front of every message, e.g. `Alex: URGENT - I need help now!`.
-- **Silence** notifications for 15 min, 1 h, 4 h, 8 h, or until you turn them back on. Messages still arrive, but without sound.
+- **Respects your ringer.** Alerts are sent at high priority and play as normal notifications: they ring when the ringer is on, only vibrate in vibrate mode, and follow Do Not Disturb.
+- **Silence** notifications for 15 min, 1 h, 4 h, 8 h, or until you turn them back on.
 - **Hide message text** in notifications. You get a generic "New alert" and open the app to read it.
-- **PIN lock** for viewing messages, the relapse tracker and settings. Sending never needs the PIN.
-- **Relapse tracker:**
-  - Shows a days-since counter.
-  - Log a relapse for today or an earlier date, and edit or delete entries later.
-  - A calendar marks relapse days.
+- **PIN lock** for messages, Recovery, Verses and settings. Sending never needs the PIN.
+- **Recovery (relapse tracker):**
+  - Days-since counter, best streak, and progress toward the next goal.
+  - Milestones at 1, 3, 7, 14, 30, 90 and 180 days, and 1 to 5 years.
+  - A count of relapses after reaching each milestone. A relapse on day 4 counts under 3 days; one on day 7 counts under 7 days.
+  - Log relapses for today or earlier dates, more than one per day if needed, and edit or delete entries later.
+  - A calendar marks relapse days, with a count badge on days with several.
   - The group is notified automatically, at normal priority, whenever a relapse is logged, corrected or removed.
-- **Export** all settings, relapse dates and the last 24 hours of messages to a JSON file. The PIN is not included.
+- **Verses:** collapsible sections for General, Pornography, and Substance & alcohol, plus your own custom sections.
+  Paste in verses with an optional reference, and star them to keep them at the top of their section.
+  (The built-in sections are empty for now; curated verses are planned.)
+- **Export** all settings, relapse history, verses and the last 24 hours of messages to a JSON file. The PIN is not included.
 - **Reliable delivery without Google.** The app keeps its own connection to the ntfy server, reconnects after network changes, reboots and process kills, and retries alerts that couldn't be sent.
 
 ## Group setup

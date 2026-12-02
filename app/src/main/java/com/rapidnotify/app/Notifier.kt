@@ -8,15 +8,16 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 object Notifier {
-    const val CH_URGENT = "urgent"
+    // v1.2: new id. Channel sound settings can't be changed after creation, and the old
+    // "urgent" channel used the alarm stream, which ignores vibrate/silent mode.
+    const val CH_URGENT = "urgent_v2"
+    private const val CH_URGENT_OLD = "urgent"
     const val CH_MESSAGES = "messages"
     const val CH_SILENT = "silenced"
     const val CH_SERVICE = "service"
@@ -27,21 +28,15 @@ object Notifier {
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
+        nm.deleteNotificationChannel(CH_URGENT_OLD)
+        // Default notification sound + usage: rings when the ringer is on, only vibrates
+        // in vibrate mode, silent in silent mode, and follows Do Not Disturb.
         val urgent = NotificationChannel(CH_URGENT, "Urgent alerts", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Emergency button alerts from your group"
             enableVibration(true)
             vibrationPattern = VIBRATE_URGENT
             enableLights(true)
-            // Alarm usage so the alert is audible even when the ringer is on vibrate.
-            setSound(
-                sound,
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
             lockscreenVisibility = Notification.VISIBILITY_PRIVATE
         }
         val messages = NotificationChannel(CH_MESSAGES, "Group messages", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -74,7 +69,7 @@ object Notifier {
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
 
-        val urgent = m.priority >= Ntfy.PRIORITY_URGENT
+        val urgent = m.urgent
         val snoozed = Prefs.isSnoozed(ctx)
         val masked = Prefs.mask(ctx)
         val channel = when {
@@ -101,8 +96,9 @@ object Notifier {
             .setShowWhen(true)
             .setAutoCancel(true)
             .setContentIntent(openAppIntent(ctx))
-            .setCategory(if (urgent) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(if (snoozed) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_MAX)
+            // CATEGORY_MESSAGE (not ALARM) so Do Not Disturb's "allow alarms" doesn't let it through.
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(if (snoozed) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion)
             .build()

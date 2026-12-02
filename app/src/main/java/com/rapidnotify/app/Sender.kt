@@ -29,7 +29,8 @@ object Sender {
 
     /** Blocking — call from a background thread. */
     fun send(ctx: Context, raw: String, urgent: Boolean): Result =
-        if (urgent) send(ctx, raw, Ntfy.PRIORITY_URGENT, "rotating_light")
+        // High (4), not max (5): the alert is marked urgent by its tag instead.
+        if (urgent) send(ctx, raw, Ntfy.PRIORITY_HIGH, Ntfy.TAG_URGENT)
         else send(ctx, raw, Ntfy.PRIORITY_HIGH, "speech_balloon")
 
     /** Blocking — call from a background thread. */
@@ -57,7 +58,7 @@ object Sender {
         repeat(2) { attempt ->
             try {
                 val id = Ntfy.publish(app, body, priority, tags)
-                MessageStore.add(app, Message(id, System.currentTimeMillis(), body, priority, mine = true))
+                MessageStore.add(app, Message(id, System.currentTimeMillis(), body, priority, mine = true, urgent = Ntfy.TAG_URGENT in tags.split(",")))
                 return true
             } catch (e: Exception) {
                 if (attempt == 0) Thread.sleep(700)

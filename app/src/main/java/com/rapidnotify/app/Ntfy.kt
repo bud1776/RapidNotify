@@ -11,6 +11,7 @@ object Ntfy {
     const val PRIORITY_URGENT = 5
     const val PRIORITY_HIGH = 4
     const val PRIORITY_DEFAULT = 3
+    const val TAG_URGENT = "rotating_light"
 
     fun applyAuth(ctx: Context, c: HttpURLConnection) {
         val token = Prefs.token(ctx)
@@ -36,7 +37,7 @@ object Ntfy {
             c.doOutput = true
             c.setRequestProperty("Content-Type", "text/plain; charset=utf-8")
             c.setRequestProperty("Priority", priority.toString())
-            if (priority >= PRIORITY_URGENT) c.setRequestProperty("Title", "URGENT ALERT")
+            if (TAG_URGENT in tags.split(",")) c.setRequestProperty("Title", "URGENT ALERT")
             if (tags.isNotEmpty()) c.setRequestProperty("Tags", tags)
             applyAuth(ctx, c)
             c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }

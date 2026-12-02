@@ -20,13 +20,13 @@ class AlertWidget : AppWidgetProvider() {
 
         private fun views(ctx: Context, label: String): RemoteViews =
             RemoteViews(ctx.packageName, R.layout.widget_alert).apply {
-                setTextViewText(R.id.widget_button, label)
+                setTextViewText(R.id.widget_label, label)
                 val pi = PendingIntent.getBroadcast(
                     ctx, 0,
                     Intent(ctx, AlertWidget::class.java).setAction(ACTION_FIRE),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
-                setOnClickPendingIntent(R.id.widget_button, pi)
+                setOnClickPendingIntent(R.id.widget_root, pi)
             }
 
         private fun updateAll(ctx: Context, label: String) {

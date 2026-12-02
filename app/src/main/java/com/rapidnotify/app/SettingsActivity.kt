@@ -139,6 +139,15 @@ class SettingsFragment : PreferenceFragmentCompat() {
             )
             true
         }
+        findPreference<Preference>("add_widget")?.setOnPreferenceClickListener {
+            val mgr = android.appwidget.AppWidgetManager.getInstance(ctx)
+            if (mgr.isRequestPinAppWidgetSupported) {
+                mgr.requestPinAppWidget(android.content.ComponentName(ctx, AlertWidget::class.java), null, null)
+            } else {
+                toast("Long-press your home screen \u2192 Widgets \u2192 RapidNotify")
+            }
+            true
+        }
         findPreference<Preference>("export")?.setOnPreferenceClickListener {
             exportLauncher.launch(Exporter.defaultFileName())
             true

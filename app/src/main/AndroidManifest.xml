@@ -42,6 +42,12 @@
             android:exported="false"
             android:label="Days since relapse" />
 
+        <activity
+            android:name=".VersesActivity"
+            android:exported="false"
+            android:label="Verses"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".ListenerService"
             android:exported="false"

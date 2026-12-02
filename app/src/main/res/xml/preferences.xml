@@ -18,6 +18,14 @@
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="Home screen" app:iconSpaceReserved="false">
+        <Preference
+            app:key="add_widget"
+            app:title="Add alert widget to home screen"
+            app:summary="A round one-tap button that sends your alert without opening the app"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="Group (ntfy)" app:iconSpaceReserved="false">
         <EditTextPreference
             app:key="topic"
@@ -64,7 +72,7 @@
         <SwitchPreferenceCompat
             app:key="show_tracker"
             app:title="Show relapse tracker"
-            app:summary="Days-since counter and calendar on the main screen. Logging or editing a relapse notifies the group."
+            app:summary="The Recovery tile on the main screen. Logging or editing a relapse notifies the group."
             app:defaultValue="true"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
@@ -73,7 +81,7 @@
         <Preference
             app:key="export"
             app:title="Export settings &amp; data"
-            app:summary="Saves a JSON file with all settings (including access token), relapse dates and the last 24 hours of messages. Your PIN is not included."
+            app:summary="Saves a JSON file with all settings (including access token), relapse history, verses and the last 24 hours of messages. Your PIN is not included."
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 

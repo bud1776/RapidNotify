@@ -14,6 +14,8 @@ data class Message(
     val text: String,
     val priority: Int,
     val mine: Boolean,
+    /** Emergency-button alert (tagged rotating_light, or max priority from older versions). */
+    val urgent: Boolean = false,
 )
 
 /** Small persistent message history (newest first), shared by the whole process. */
@@ -67,7 +69,8 @@ object MessageStore {
                 list.add(
                     Message(
                         o.getString("id"), o.getLong("time"), o.getString("text"),
-                        o.optInt("priority", 3), o.optBoolean("mine", false)
+                        o.optInt("priority", 3), o.optBoolean("mine", false),
+                        o.optBoolean("urgent", o.optInt("priority", 3) >= 5)
                     )
                 )
             }
@@ -82,7 +85,7 @@ object MessageStore {
         list.forEach {
             arr.put(
                 JSONObject().put("id", it.id).put("time", it.time).put("text", it.text)
-                    .put("priority", it.priority).put("mine", it.mine)
+                    .put("priority", it.priority).put("mine", it.mine).put("urgent", it.urgent)
             )
         }
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putString(KEY, arr.toString()) }

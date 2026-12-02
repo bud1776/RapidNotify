@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
 
-/** Writes all settings, relapse history and the last 24 hours of messages as JSON. */
+/** Writes all settings, relapse history, verses and the last 24 hours of messages as JSON. */
 object Exporter {
 
     fun defaultFileName() = "rapidnotify-export-${LocalDate.now()}.json"
@@ -34,7 +34,19 @@ object Exporter {
             )
 
         val relapses = JSONArray()
-        RelapseStore.all(ctx).forEach { relapses.put(it.toString()) }
+        val streaks = RelapseStore.streaks(ctx)
+        RelapseStore.chronological(ctx).forEach {
+            relapses.put(
+                JSONObject()
+                    .put("date", it.date.toString())
+                    .put("logged_at", if (it.loggedAt > 0) Instant.ofEpochMilli(it.loggedAt).toString() else JSONObject.NULL)
+                    .put("streak_days_before", streaks[it.id] ?: JSONObject.NULL)
+            )
+        }
+        val byMilestone = JSONObject()
+        RelapseStore.relapsesByMilestone(ctx).forEach { (days, n) ->
+            byMilestone.put(if (days == 0) "before_1_day" else (Milestones.ALL.first { it.days == days }.label), n)
+        }
 
         val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
         val messages = JSONArray()
@@ -45,13 +57,14 @@ object Exporter {
                     .put("time", Instant.ofEpochMilli(it.time).toString())
                     .put("sent_by_me", it.mine)
                     .put("priority", it.priority)
+                    .put("urgent", it.urgent)
                     .put("text", it.text)
             )
         }
 
         return JSONObject()
             .put("format", "rapidnotify-export")
-            .put("format_version", 1)
+            .put("format_version", 2)
             .put("app_version", runCatching {
                 ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
             }.getOrNull() ?: "")
@@ -59,7 +72,10 @@ object Exporter {
             .put("settings", settings)
             .put("relapse_tracker", JSONObject()
                 .put("days_since_last_relapse", RelapseStore.daysSince(ctx) ?: JSONObject.NULL)
-                .put("relapse_dates", relapses))
+                .put("best_streak_days", RelapseStore.bestStreak(ctx))
+                .put("relapses", relapses)
+                .put("relapses_after_milestone", byMilestone))
+            .put("verse_sections", VerseStore.toJson(ctx))
             .put("messages_last_24h", messages)
     }
 

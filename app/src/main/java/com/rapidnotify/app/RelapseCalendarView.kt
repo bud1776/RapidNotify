@@ -22,7 +22,8 @@ class RelapseCalendarView @JvmOverloads constructor(
 
     var month: YearMonth = YearMonth.now()
         set(v) { field = v; requestLayout(); invalidate() }
-    var relapses: Set<LocalDate> = emptySet()
+    /** Relapse count per day. */
+    var relapses: Map<LocalDate, Int> = emptyMap()
         set(v) { field = v; invalidate() }
     var onDayClick: ((LocalDate) -> Unit)? = null
 
@@ -43,6 +44,11 @@ class RelapseCalendarView @JvmOverloads constructor(
         typeface = Typeface.DEFAULT_BOLD
     }
     private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = red }
+    private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(ctx, R.color.alert_red_dark) }
+    private val badgeText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER; textSize = 10 * density; color = 0xFFFFFFFF.toInt()
+        typeface = Typeface.DEFAULT_BOLD
+    }
     private val todayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 2 * density; color = red
     }
@@ -72,7 +78,8 @@ class RelapseCalendarView @JvmOverloads constructor(
             val cx = cellW * (idx % 7) + cellW / 2
             val cy = headerH + rowH * (idx / 7) + rowH / 2
             val date = month.atDay(day)
-            val marked = date in relapses
+            val n = relapses[date] ?: 0
+            val marked = n > 0
             if (marked) canvas.drawCircle(cx, cy, radius, markPaint)
             if (date == today) canvas.drawCircle(cx, cy, radius, todayPaint)
             dayPaint.color = when {
@@ -82,6 +89,14 @@ class RelapseCalendarView @JvmOverloads constructor(
             }
             dayPaint.typeface = if (marked || date == today) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             canvas.drawText(day.toString(), cx, cy - (dayPaint.descent() + dayPaint.ascent()) / 2, dayPaint)
+            if (n > 1) {
+                // Count badge for days with more than one relapse.
+                val bx = cx + radius * 0.8f
+                val by = cy - radius * 0.8f
+                val br = 8 * density
+                canvas.drawCircle(bx, by, br, badgePaint)
+                canvas.drawText(if (n > 9) "9+" else n.toString(), bx, by - (badgeText.descent() + badgeText.ascent()) / 2, badgeText)
+            }
         }
     }
 

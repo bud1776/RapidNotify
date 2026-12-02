@@ -49,7 +49,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var list: ListView
     private lateinit var emptyView: TextView
     private lateinit var lockedView: TextView
-    private lateinit var trackerCard: TextView
+    private lateinit var trackerTile: TextView
+    private lateinit var versesTile: TextView
     private lateinit var adapter: MessageAdapter
     private val main = Handler(Looper.getMainLooper())
     private var sending = false
@@ -78,9 +79,14 @@ class MainActivity : AppCompatActivity() {
         list = findViewById(R.id.list)
         emptyView = findViewById(R.id.empty)
         lockedView = findViewById(R.id.locked)
-        trackerCard = findViewById(R.id.tracker_card)
-        trackerCard.setOnClickListener {
+        trackerTile = findViewById(R.id.tracker_tile)
+        versesTile = findViewById(R.id.verses_tile)
+        // Both sections open the same way: a tile on the main screen, behind the PIN if one is set.
+        trackerTile.setOnClickListener {
             Dialogs.askPin(this) { startActivity(Intent(this, RelapseActivity::class.java)) }
+        }
+        versesTile.setOnClickListener {
+            Dialogs.askPin(this) { startActivity(Intent(this, VersesActivity::class.java)) }
         }
 
         adapter = MessageAdapter(this)
@@ -154,9 +160,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshMessages() {
         val locked = PinLock.isLocked(this)
-        trackerCard.visibility = if (Prefs.showTracker(this)) View.VISIBLE else View.GONE
-        trackerCard.text = "\uD83D\uDDD3\uFE0F  " +
-            if (locked) "Relapse tracker \uD83D\uDD12" else RelapseActivity.summary(this)
+        val lock = "\uD83D\uDD12"
+        trackerTile.visibility = if (Prefs.showTracker(this)) View.VISIBLE else View.GONE
+        trackerTile.text = tileText("\uD83D\uDDD3\uFE0F  Recovery", if (locked) lock else RelapseActivity.summary(this))
+        versesTile.text = tileText("\uD83D\uDCD6  Verses", if (locked) lock else "Read & save")
         val msgs = MessageStore.all(this)
         lockedView.visibility = if (locked) View.VISIBLE else View.GONE
         list.visibility = if (locked) View.GONE else View.VISIBLE
@@ -164,6 +171,13 @@ class MainActivity : AppCompatActivity() {
         adapter.clear()
         if (!locked) adapter.addAll(msgs)
     }
+
+    private fun tileText(title: String, sub: String): CharSequence =
+        androidx.core.text.buildSpannedString {
+            append(title, android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0)
+            append("\n")
+            append(sub, android.text.style.ForegroundColorSpan(ContextCompat.getColor(this@MainActivity, R.color.muted)), 0)
+        }
 
     // ---- Sending ----
 
@@ -314,7 +328,7 @@ private class MessageAdapter(ctx: Context) : ArrayAdapter<Message>(ctx, R.layout
         val text = v.findViewById<TextView>(R.id.text)
         val meta = v.findViewById<TextView>(R.id.meta)
         text.text = m.text
-        val urgent = m.priority >= Ntfy.PRIORITY_URGENT
+        val urgent = m.urgent
         text.setTextColor(
             ContextCompat.getColor(context, if (urgent) R.color.alert_red else R.color.text_primary)
         )
