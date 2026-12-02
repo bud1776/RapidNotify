@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">RapidNotify</string>
+    <string name="settings">Settings</string>
+    <string name="alert_button">SEND\nALERT</string>
+    <string name="widget_label">RapidNotify alert</string>
+    <string name="widget_description">One tap sends your emergency alert to the group</string>
+</resources>

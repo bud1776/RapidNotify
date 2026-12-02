@@ -1,0 +1,9 @@
+<resources>
+    <color name="alert_red">#E53935</color>
+    <color name="ok_green">#43A047</color>
+    <color name="warn_amber">#FB8C00</color>
+    <color name="muted">#A0A0A0</color>
+    <color name="text_primary">#E6E1E5</color>
+    <color name="banner_bg">#3E2A10</color>
+    <color name="banner_text">#FFCC80</color>
+</resources>

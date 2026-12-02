@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/action_snooze" android:title="Silence notifications"
+        android:icon="@drawable/ic_bell" app:showAsAction="always" />
+    <item android:id="@+id/action_settings" android:title="Settings"
+        android:icon="@drawable/ic_settings" app:showAsAction="always" />
+    <item android:id="@+id/action_clear" android:title="Clear message history"
+        app:showAsAction="never" />
+</menu>

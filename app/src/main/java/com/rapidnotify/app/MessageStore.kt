@@ -1,0 +1,90 @@
+package com.rapidnotify.app
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.core.content.edit
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.CopyOnWriteArraySet
+
+data class Message(
+    val id: String,
+    val time: Long,      // epoch millis
+    val text: String,
+    val priority: Int,
+    val mine: Boolean,
+)
+
+/** Small persistent message history (newest first), shared by the whole process. */
+object MessageStore {
+    private const val FILE = "messages"
+    private const val KEY = "list"
+    private const val MAX = 200
+
+    private var cache: MutableList<Message>? = null
+    private val listeners = CopyOnWriteArraySet<() -> Unit>()
+    private val main = Handler(Looper.getMainLooper())
+
+    fun addListener(l: () -> Unit) = listeners.add(l)
+    fun removeListener(l: () -> Unit) = listeners.remove(l)
+
+    @Synchronized
+    fun all(ctx: Context): List<Message> = load(ctx).toList()
+
+    @Synchronized
+    fun contains(ctx: Context, id: String) = load(ctx).any { it.id == id }
+
+    /** Adds a message; returns false if a message with this id already exists. */
+    fun add(ctx: Context, m: Message): Boolean {
+        synchronized(this) {
+            val list = load(ctx)
+            if (list.any { it.id == m.id }) return false
+            list.add(0, m)
+            list.sortByDescending { it.time }
+            while (list.size > MAX) list.removeAt(list.size - 1)
+            save(ctx, list)
+        }
+        notifyListeners()
+        return true
+    }
+
+    fun clear(ctx: Context) {
+        synchronized(this) { save(ctx, mutableListOf()) }
+        notifyListeners()
+    }
+
+    private fun notifyListeners() = main.post { listeners.forEach { it() } }
+
+    private fun load(ctx: Context): MutableList<Message> {
+        cache?.let { return it }
+        val raw = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, "[]")
+        val list = mutableListOf<Message>()
+        runCatching {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(
+                    Message(
+                        o.getString("id"), o.getLong("time"), o.getString("text"),
+                        o.optInt("priority", 3), o.optBoolean("mine", false)
+                    )
+                )
+            }
+        }
+        cache = list
+        return list
+    }
+
+    private fun save(ctx: Context, list: MutableList<Message>) {
+        cache = list
+        val arr = JSONArray()
+        list.forEach {
+            arr.put(
+                JSONObject().put("id", it.id).put("time", it.time).put("text", it.text)
+                    .put("priority", it.priority).put("mine", it.mine)
+            )
+        }
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putString(KEY, arr.toString()) }
+    }
+}
