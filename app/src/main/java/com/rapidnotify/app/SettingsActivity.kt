@@ -262,7 +262,7 @@ class GroupSettingsFragment : BaseSettingsFragment() {
         MaterialAlertDialogBuilder(ctx)
             .setTitle("Delete “${group.name(ctx)}”?")
             .setMessage(
-                "This removes the group's settings and messages from this phone, and its home screen " +
+                "This removes the group's settings, messages and relapse history from this phone, and its home screen " +
                     "widgets will stop working. Other members are not affected." +
                     if (only) "\n\nThis is your only group, so a new empty group will be created." else ""
             )

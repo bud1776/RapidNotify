@@ -117,6 +117,7 @@ object Groups {
         g.sp(ctx).edit { clear() }
         runCatching { ctx.deleteSharedPreferences(prefsName(g.id)) }
         MessageStore.removeGroup(ctx, g.id)
+        RelapseStore.removeGroup(ctx, g.id)
         global(ctx).edit {
             global(ctx).all.keys.filter { it.startsWith(KEY_WIDGET) && global(ctx).getString(it, null) == g.id }
                 .forEach { remove(it) }

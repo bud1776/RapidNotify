@@ -45,9 +45,14 @@ class RelapseActivity : AppCompatActivity() {
     private lateinit var historyEmpty: TextView
     private val monthFmt = DateTimeFormatter.ofPattern("LLLL yyyy")
 
+    /** Each group keeps its own tracker; this screen shows the one it was opened for. */
+    private lateinit var group: Group
+    private val store get() = RelapseStore.of(group)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        group = Groups.get(this, intent.getStringExtra(EXTRA_GROUP)) ?: Groups.current(this)
         setContentView(R.layout.activity_relapse)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -57,6 +62,8 @@ class RelapseActivity : AppCompatActivity() {
         val tb = findViewById<MaterialToolbar>(R.id.toolbar)
         setSupportActionBar(tb)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        // Same look as before with one group; with several, say whose tracker this is.
+        if (Groups.count(this) > 1) supportActionBar?.subtitle = group.name(this)
         tb.setNavigationOnClickListener { finish() }
 
         count = findViewById(R.id.count)
@@ -86,8 +93,8 @@ class RelapseActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
-        val all = RelapseStore.all(this)
-        val days = RelapseStore.daysSince(this)
+        val all = store.all(this)
+        val days = store.daysSince(this)
         if (days == null) {
             count.text = "–"
             countLabel.text = "No relapses logged"
@@ -96,18 +103,18 @@ class RelapseActivity : AppCompatActivity() {
             count.text = days.toString()
             countLabel.text = if (days == 1L) "day since last relapse" else "days since last relapse"
             lastLine.text = "Last relapse: ${RelapseStore.format(all.first().date)} · " +
-                "Best streak: ${plural(RelapseStore.bestStreak(this))}"
+                "Best streak: ${plural(store.bestStreak(this))}"
         }
         refreshGoals(days)
         refreshStats()
 
         monthTitle.text = calendar.month.format(monthFmt)
-        calendar.relapses = RelapseStore.countsByDate(this)
+        calendar.relapses = store.countsByDate(this)
 
         history.removeAllViews()
         historyEmpty.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
-        val streaks = RelapseStore.streaks(this)
-        val perDay = RelapseStore.countsByDate(this)
+        val streaks = store.streaks(this)
+        val perDay = store.countsByDate(this)
         all.forEach { r ->
             val row = layoutInflater.inflate(R.layout.item_relapse, history, false)
             row.findViewById<TextView>(R.id.date).text = RelapseStore.format(r.date) +
@@ -158,7 +165,7 @@ class RelapseActivity : AppCompatActivity() {
 
     private fun refreshStats() {
         stats.removeAllViews()
-        val counts = RelapseStore.relapsesByMilestone(this)
+        val counts = store.relapsesByMilestone(this)
         val muted = ContextCompat.getColor(this, R.color.muted)
         val normal = ContextCompat.getColor(this, R.color.text_primary)
         counts.forEach { (milestoneDays, n) ->
@@ -192,7 +199,7 @@ class RelapseActivity : AppCompatActivity() {
 
     private fun onDayTapped(d: LocalDate) {
         if (d.isAfter(LocalDate.now())) return
-        val onDay = RelapseStore.onDate(this, d)
+        val onDay = store.onDate(this, d)
         if (onDay.isEmpty()) { confirmLog(d); return }
         val items = listOf("Log another relapse on this day") +
             onDay.mapIndexed { i, r ->
@@ -208,7 +215,7 @@ class RelapseActivity : AppCompatActivity() {
     }
 
     private fun confirmLog(d: LocalDate) {
-        val already = RelapseStore.onDate(this, d).size
+        val already = store.onDate(this, d).size
         MaterialAlertDialogBuilder(this)
             .setTitle("Log relapse on ${RelapseStore.format(d)}?")
             .setMessage(
@@ -221,14 +228,14 @@ class RelapseActivity : AppCompatActivity() {
     }
 
     private fun logRelapse(d: LocalDate) {
-        val r = RelapseStore.add(this, d)
-        val streak = RelapseStore.streaks(this)[r.id]
+        val r = store.add(this, d)
+        val streak = store.streaks(this)[r.id]
         val whenText = when (d) {
             LocalDate.now() -> "today"
             LocalDate.now().minusDays(1) -> "yesterday (${RelapseStore.format(d)})"
             else -> "on ${RelapseStore.format(d)}"
         }
-        val sameDay = RelapseStore.onDate(this, d).size
+        val sameDay = store.onDate(this, d).size
         val msg = buildString {
             append("Logged a relapse ").append(whenText)
             if (sameDay > 1) append(" (#").append(sameDay).append(" that day)")
@@ -259,7 +266,7 @@ class RelapseActivity : AppCompatActivity() {
 
     private fun changeDate(r: Relapse, to: LocalDate) {
         if (r.date == to) return
-        RelapseStore.move(this, r.id, to)
+        store.move(this, r.id, to)
         notifyGroup(
             "Corrected a relapse date: ${RelapseStore.format(r.date)} → ${RelapseStore.format(to)}." +
                 currentCountSuffix()
@@ -273,7 +280,7 @@ class RelapseActivity : AppCompatActivity() {
             .setTitle("Delete relapse on ${RelapseStore.format(r.date)}?")
             .setMessage("Your group will be notified of the change.")
             .setPositiveButton("Delete") { _, _ ->
-                RelapseStore.remove(this, r.id)
+                store.remove(this, r.id)
                 notifyGroup("Removed a relapse entry for ${RelapseStore.format(r.date)}." + currentCountSuffix())
                 refresh()
             }
@@ -282,7 +289,7 @@ class RelapseActivity : AppCompatActivity() {
     }
 
     private fun currentCountSuffix(): String {
-        val days = RelapseStore.daysSince(this) ?: return ""
+        val days = store.daysSince(this) ?: return ""
         return " Now ${plural(days)} since last relapse."
     }
 
@@ -297,15 +304,14 @@ class RelapseActivity : AppCompatActivity() {
 
     private fun timeOf(millis: Long) = DateFormat.getTimeFormat(this).format(Date(millis))
 
-    /** Sends the update to every group that uses the relapse tracker. */
+    /** Sends the update to this tracker's group only. */
     private fun notifyGroup(text: String) {
-        val targets = Groups.all(this).filter { it.trackerEnabled(this) && it.isConfigured(this) }
-        if (targets.isEmpty()) {
-            toast("Saved. (No group uses the tracker, so nobody was notified.)"); return
+        if (!group.isConfigured(this)) {
+            toast("Saved. (This group has no topic set, so nobody was notified.)"); return
         }
         // Normal priority on purpose: relapse updates should not sound like an emergency.
-        targets.forEach { Sender.sendAsync(this, it, text, Ntfy.PRIORITY_DEFAULT, "calendar") }
-        toast(if (targets.size == 1) "Saved \u2014 group notified" else "Saved \u2014 ${targets.size} groups notified")
+        Sender.sendAsync(this, group, text, Ntfy.PRIORITY_DEFAULT, "calendar")
+        toast("Saved \u2014 group notified")
     }
 
     private fun pickDate(title: String, initial: LocalDate?, onPicked: (LocalDate) -> Unit) {
@@ -331,9 +337,14 @@ class RelapseActivity : AppCompatActivity() {
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
     companion object {
+        const val EXTRA_GROUP = "group_id"
+
+        fun intent(ctx: Context, g: Group) =
+            android.content.Intent(ctx, RelapseActivity::class.java).putExtra(EXTRA_GROUP, g.id)
+
         /** Second line for the main screen tile. */
-        fun summary(ctx: Context): String {
-            val d = RelapseStore.daysSince(ctx) ?: return "Tap to start"
+        fun summary(ctx: Context, g: Group): String {
+            val d = RelapseStore.of(g).daysSince(ctx) ?: return "Tap to start"
             return if (d == 1L) "1 day" else "$d days"
         }
     }

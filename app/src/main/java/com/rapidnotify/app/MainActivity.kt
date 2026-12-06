@@ -101,7 +101,7 @@ class MainActivity : AppCompatActivity() {
         versesTile = findViewById(R.id.verses_tile)
         // Both sections open the same way: a tile on the main screen, behind the PIN if one is set.
         trackerTile.setOnClickListener {
-            Dialogs.askPin(this) { startActivity(Intent(this, RelapseActivity::class.java)) }
+            Dialogs.askPin(this) { startActivity(RelapseActivity.intent(this, group)) }
         }
         versesTile.setOnClickListener {
             Dialogs.askPin(this) { startActivity(Intent(this, VersesActivity::class.java)) }
@@ -204,7 +204,7 @@ class MainActivity : AppCompatActivity() {
         val locked = PinLock.isLocked(this)
         val lock = "🔒"
         trackerTile.visibility = if (group.trackerEnabled(this)) View.VISIBLE else View.GONE
-        trackerTile.text = tileText("🗓️  Recovery", if (locked) lock else RelapseActivity.summary(this))
+        trackerTile.text = tileText("🗓️  Recovery", if (locked) lock else RelapseActivity.summary(this, group))
         versesTile.text = tileText("📖  Verses", if (locked) lock else "Read & save")
         val msgs = MessageStore.forGroup(this, group.id)
         lockedView.visibility = if (locked) View.VISIBLE else View.GONE

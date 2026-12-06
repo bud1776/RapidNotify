@@ -31,13 +31,50 @@ object Milestones {
     fun next(days: Long): Milestone? = ALL.firstOrNull { it.days > days }
 }
 
+/** Formatting and per-group lookup. Each group has its own, separate relapse tracker. */
 object RelapseStore {
-    private const val FILE = "relapses"
-    private const val KEY_ENTRIES = "entries"
-    private const val KEY_LEGACY = "days" // v1.1: a set of epoch days, one per date
+    private const val LEGACY_FILE = "relapses" // v1.2 and earlier: one tracker for the whole app
 
     private val fmt: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
     fun format(d: LocalDate): String = d.format(fmt)
+
+    private val trackers = HashMap<String, RelapseTracker>()
+
+    @Synchronized
+    fun of(g: Group): RelapseTracker = trackers.getOrPut(g.id) { RelapseTracker(g.id) }
+
+    /** Deletes a group's relapse history. */
+    @Synchronized
+    fun removeGroup(ctx: Context, groupId: String) {
+        trackers.remove(groupId)
+        runCatching { ctx.deleteSharedPreferences(RelapseTracker.fileName(groupId)) }
+    }
+
+    /** Moves the old app-wide history into [into] (the first group), once. */
+    @Synchronized
+    fun migrateLegacy(ctx: Context, into: Group) {
+        val old = ctx.getSharedPreferences(LEGACY_FILE, Context.MODE_PRIVATE)
+        if (old.all.isEmpty()) return
+        val target = ctx.getSharedPreferences(RelapseTracker.fileName(into.id), Context.MODE_PRIVATE)
+        if (target.all.isEmpty()) {
+            target.edit(commit = true) {
+                old.getString(RelapseTracker.KEY_ENTRIES, null)?.let { putString(RelapseTracker.KEY_ENTRIES, it) }
+                old.getStringSet(RelapseTracker.KEY_LEGACY, null)?.let { putStringSet(RelapseTracker.KEY_LEGACY, it) }
+            }
+        }
+        old.edit(commit = true) { clear() }
+        runCatching { ctx.deleteSharedPreferences(LEGACY_FILE) }
+        trackers.remove(into.id)
+    }
+}
+
+/** One group's relapse history, stored in its own prefs file. */
+class RelapseTracker(val groupId: String) {
+    companion object {
+        const val KEY_ENTRIES = "entries"
+        const val KEY_LEGACY = "days" // v1.1: a set of epoch days, one per date
+        fun fileName(groupId: String) = "relapses_$groupId"
+    }
 
     private var cache: MutableList<Relapse>? = null
 
@@ -111,7 +148,7 @@ object RelapseStore {
         save(ctx, list)
     }
 
-    private fun sp(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun sp(ctx: Context) = ctx.getSharedPreferences(fileName(groupId), Context.MODE_PRIVATE)
 
     private fun load(ctx: Context): MutableList<Relapse> {
         cache?.let { return it }

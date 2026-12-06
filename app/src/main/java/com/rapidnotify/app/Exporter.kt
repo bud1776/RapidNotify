@@ -52,12 +52,29 @@ object Exporter {
                         .put("access_token", g.token(ctx))
                         .put("hide_message_text_in_notifications", g.mask(ctx))
                         .put("use_relapse_tracker", g.trackerEnabled(ctx)))
+                    .put("relapse_tracker", tracker(ctx, g))
+                    .put("messages_last_24h", messages)
                     )
         }
 
+        return JSONObject()
+            .put("format", "rapidnotify-export")
+            .put("format_version", 4)
+            .put("app_version", runCatching {
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+            }.getOrNull() ?: "")
+            .put("exported_at", Instant.now().toString())
+            .put("global_settings", global)
+            .put("groups", groups)
+            .put("verse_sections", VerseStore.toJson(ctx))
+    }
+
+    /** One group's relapse history, streaks and per-milestone counts. */
+    private fun tracker(ctx: Context, g: Group): JSONObject {
+        val store = RelapseStore.of(g)
         val relapses = JSONArray()
-        val streaks = RelapseStore.streaks(ctx)
-        RelapseStore.chronological(ctx).forEach {
+        val streaks = store.streaks(ctx)
+        store.chronological(ctx).forEach {
             relapses.put(
                 JSONObject()
                     .put("date", it.date.toString())
@@ -66,25 +83,14 @@ object Exporter {
             )
         }
         val byMilestone = JSONObject()
-        RelapseStore.relapsesByMilestone(ctx).forEach { (days, n) ->
+        store.relapsesByMilestone(ctx).forEach { (days, n) ->
             byMilestone.put(if (days == 0) "before_1_day" else (Milestones.ALL.first { it.days == days }.label), n)
         }
-
         return JSONObject()
-            .put("format", "rapidnotify-export")
-            .put("format_version", 3)
-            .put("app_version", runCatching {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
-            }.getOrNull() ?: "")
-            .put("exported_at", Instant.now().toString())
-            .put("global_settings", global)
-            .put("groups", groups)
-            .put("relapse_tracker", JSONObject()
-                .put("days_since_last_relapse", RelapseStore.daysSince(ctx) ?: JSONObject.NULL)
-                .put("best_streak_days", RelapseStore.bestStreak(ctx))
-                .put("relapses", relapses)
-                .put("relapses_after_milestone", byMilestone))
-            .put("verse_sections", VerseStore.toJson(ctx))
+            .put("days_since_last_relapse", store.daysSince(ctx) ?: JSONObject.NULL)
+            .put("best_streak_days", store.bestStreak(ctx))
+            .put("relapses", relapses)
+            .put("relapses_after_milestone", byMilestone)
     }
 
     /** Blocking. Returns null on success, or an error message. */

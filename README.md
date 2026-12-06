@@ -11,7 +11,7 @@ Allow "Install unknown apps" for the app you open it with (browser, Files, Signa
 
 - **Big red button.** Open the app and tap to send your pre-written emergency message to the whole group.
 - **Multiple groups.** Join as many groups as you like (⚙ → Add group). Each has its own name, topic, server, your name,
-  alert message, notification hiding and tracker setting. With more than one group, a dropdown on the main screen switches between them.
+  alert message, notification hiding and its own relapse tracker. With more than one group, a dropdown on the main screen switches between them.
   With a single group, the app looks the same as before.
 - **Home screen widget.** A round 1×1 button that sends the alert without opening the app (Group settings → Add alert widget for this group,
   or add it from the launcher and choose a group). The widget never shows the group name, so it stays private.
@@ -21,17 +21,17 @@ Allow "Install unknown apps" for the app you open it with (browser, Files, Signa
 - **Silence** notifications for 15 min, 1 h, 4 h, 8 h, or until you turn them back on.
 - **Hide message text** in notifications. You get a generic "New alert" and open the app to read it.
 - **PIN lock** (global) for messages, Recovery, Verses and settings. Sending never needs the PIN.
-- **Recovery (relapse tracker):**
+- **Recovery (relapse tracker), separate for each group:**
   - Days-since counter, best streak, and progress toward the next goal.
   - Milestones at 1, 3, 7, 14, 30, 90 and 180 days, and 1 to 5 years.
   - A count of relapses after reaching each milestone. A relapse on day 4 counts under 3 days; one on day 7 counts under 7 days.
   - Log relapses for today or earlier dates, more than one per day if needed, and edit or delete entries later.
   - A calendar marks relapse days, with a count badge on days with several.
-  - Groups that have the tracker turned on are notified automatically, at normal priority, whenever a relapse is logged, corrected or removed.
+  - That group is notified automatically, at normal priority, whenever a relapse is logged, corrected or removed.
 - **Verses:** collapsible sections for General, Pornography, and Substance & alcohol, plus your own custom sections.
   Paste in verses with an optional reference, and star them to keep them at the top of their section.
   (The built-in sections are empty for now; curated verses are planned.)
-- **Export** all settings, relapse history, verses and the last 24 hours of messages to a JSON file. The PIN is not included.
+- **Export** all settings, each group's relapse history, verses and the last 24 hours of messages to a JSON file. The PIN is not included.
 - **Reliable delivery without Google.** The app keeps its own connection to the ntfy server, reconnects after network changes, reboots and process kills, and retries alerts that couldn't be sent.
 
 ## Group setup

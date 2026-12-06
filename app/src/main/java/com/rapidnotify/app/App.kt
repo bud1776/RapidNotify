@@ -17,6 +17,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Groups.ensure(this) // moves pre-1.3 single-group settings into the first group
+        Groups.all(this).firstOrNull()?.let { RelapseStore.migrateLegacy(this, it) } // and the relapse history
         Notifier.createChannels(this)
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "watchdog", ExistingPeriodicWorkPolicy.KEEP,
