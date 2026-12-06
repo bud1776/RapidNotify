@@ -14,14 +14,7 @@ object Exporter {
 
     fun build(ctx: Context): JSONObject {
         val snooze = Prefs.snoozeUntil(ctx)
-        val settings = JSONObject()
-            .put("username", Prefs.username(ctx))
-            .put("emergency_message", Prefs.emergencyMessage(ctx))
-            .put("server", Prefs.server(ctx))
-            .put("topic", Prefs.topic(ctx))
-            .put("access_token", Prefs.token(ctx))
-            .put("hide_message_text_in_notifications", Prefs.mask(ctx))
-            .put("show_relapse_tracker", Prefs.showTracker(ctx))
+        val global = JSONObject()
             // The PIN itself is never exported (only a salted hash is stored on the device).
             .put("pin_lock_enabled", Prefs.hasPin(ctx))
             .put(
@@ -32,6 +25,35 @@ object Exporter {
                     else -> Instant.ofEpochMilli(snooze).toString()
                 }
             )
+
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        val groups = JSONArray()
+        Groups.all(ctx).forEach { g ->
+            val messages = JSONArray()
+            MessageStore.forGroup(ctx, g.id).filter { it.time >= cutoff }.sortedBy { it.time }.forEach {
+                messages.put(
+                    JSONObject()
+                        .put("id", it.id)
+                        .put("time", Instant.ofEpochMilli(it.time).toString())
+                        .put("sent_by_me", it.mine)
+                        .put("priority", it.priority)
+                        .put("urgent", it.urgent)
+                        .put("text", it.text)
+                )
+            }
+            groups.put(
+                JSONObject()
+                    .put("name", g.name(ctx))
+                    .put("settings", JSONObject()
+                        .put("username", g.username(ctx))
+                        .put("emergency_message", g.emergencyMessage(ctx))
+                        .put("server", g.server(ctx))
+                        .put("topic", g.topic(ctx))
+                        .put("access_token", g.token(ctx))
+                        .put("hide_message_text_in_notifications", g.mask(ctx))
+                        .put("use_relapse_tracker", g.trackerEnabled(ctx)))
+                    )
+        }
 
         val relapses = JSONArray()
         val streaks = RelapseStore.streaks(ctx)
@@ -48,35 +70,21 @@ object Exporter {
             byMilestone.put(if (days == 0) "before_1_day" else (Milestones.ALL.first { it.days == days }.label), n)
         }
 
-        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
-        val messages = JSONArray()
-        MessageStore.all(ctx).filter { it.time >= cutoff }.sortedBy { it.time }.forEach {
-            messages.put(
-                JSONObject()
-                    .put("id", it.id)
-                    .put("time", Instant.ofEpochMilli(it.time).toString())
-                    .put("sent_by_me", it.mine)
-                    .put("priority", it.priority)
-                    .put("urgent", it.urgent)
-                    .put("text", it.text)
-            )
-        }
-
         return JSONObject()
             .put("format", "rapidnotify-export")
-            .put("format_version", 2)
+            .put("format_version", 3)
             .put("app_version", runCatching {
                 ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
             }.getOrNull() ?: "")
             .put("exported_at", Instant.now().toString())
-            .put("settings", settings)
+            .put("global_settings", global)
+            .put("groups", groups)
             .put("relapse_tracker", JSONObject()
                 .put("days_since_last_relapse", RelapseStore.daysSince(ctx) ?: JSONObject.NULL)
                 .put("best_streak_days", RelapseStore.bestStreak(ctx))
                 .put("relapses", relapses)
                 .put("relapses_after_milestone", byMilestone))
             .put("verse_sections", VerseStore.toJson(ctx))
-            .put("messages_last_24h", messages)
     }
 
     /** Blocking. Returns null on success, or an error message. */

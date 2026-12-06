@@ -13,8 +13,8 @@ object Ntfy {
     const val PRIORITY_DEFAULT = 3
     const val TAG_URGENT = "rotating_light"
 
-    fun applyAuth(ctx: Context, c: HttpURLConnection) {
-        val token = Prefs.token(ctx)
+    fun applyAuth(ctx: Context, g: Group, c: HttpURLConnection) {
+        val token = g.token(ctx)
         if (token.isEmpty()) return
         // "user:password" -> Basic auth, anything else -> Bearer access token.
         val value = if (token.contains(':') && !token.startsWith("tk_")) {
@@ -25,10 +25,10 @@ object Ntfy {
         c.setRequestProperty("Authorization", value)
     }
 
-    /** Publishes [body] to the configured topic. Returns the ntfy message id. Blocking. */
+    /** Publishes [body] to the group's topic. Returns the ntfy message id. Blocking. */
     @Throws(IOException::class)
-    fun publish(ctx: Context, body: String, priority: Int, tags: String): String {
-        val url = URL("${Prefs.server(ctx)}/${Prefs.topic(ctx)}")
+    fun publish(ctx: Context, g: Group, body: String, priority: Int, tags: String): String {
+        val url = URL("${g.server(ctx)}/${g.topic(ctx)}")
         val c = url.openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
@@ -39,7 +39,7 @@ object Ntfy {
             c.setRequestProperty("Priority", priority.toString())
             if (TAG_URGENT in tags.split(",")) c.setRequestProperty("Title", "URGENT ALERT")
             if (tags.isNotEmpty()) c.setRequestProperty("Tags", tags)
-            applyAuth(ctx, c)
+            applyAuth(ctx, g, c)
             c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             if (code !in 200..299) {

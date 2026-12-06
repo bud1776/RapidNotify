@@ -9,6 +9,7 @@ import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArraySet
 
 data class Message(
+    val groupId: String,
     val id: String,
     val time: Long,      // epoch millis
     val text: String,
@@ -31,29 +32,49 @@ object MessageStore {
     fun addListener(l: () -> Unit) = listeners.add(l)
     fun removeListener(l: () -> Unit) = listeners.remove(l)
 
+    /** Every group's messages, newest first. */
     @Synchronized
     fun all(ctx: Context): List<Message> = load(ctx).toList()
 
     @Synchronized
-    fun contains(ctx: Context, id: String) = load(ctx).any { it.id == id }
+    fun forGroup(ctx: Context, groupId: String): List<Message> = load(ctx).filter { it.groupId == groupId }
+
+    @Synchronized
+    fun contains(ctx: Context, groupId: String, id: String) = load(ctx).any { it.id == id && it.groupId == groupId }
 
     /** Adds a message; returns false if a message with this id already exists. */
     fun add(ctx: Context, m: Message): Boolean {
         synchronized(this) {
             val list = load(ctx)
-            if (list.any { it.id == m.id }) return false
+            if (list.any { it.id == m.id && it.groupId == m.groupId }) return false
             list.add(0, m)
             list.sortByDescending { it.time }
-            while (list.size > MAX) list.removeAt(list.size - 1)
+            // Keep at most MAX messages per group.
+            val over = list.filter { it.groupId == m.groupId }.drop(MAX).toSet()
+            if (over.isNotEmpty()) list.removeAll(over)
             save(ctx, list)
         }
         notifyListeners()
         return true
     }
 
-    fun clear(ctx: Context) {
-        synchronized(this) { save(ctx, mutableListOf()) }
+    fun clear(ctx: Context, groupId: String) = removeGroup(ctx, groupId)
+
+    fun removeGroup(ctx: Context, groupId: String) {
+        synchronized(this) {
+            val list = load(ctx)
+            list.removeAll { it.groupId == groupId }
+            save(ctx, list)
+        }
         notifyListeners()
+    }
+
+    /** v1.2 messages had no group: give them the migrated group. */
+    @Synchronized
+    fun assignUnowned(ctx: Context, groupId: String) {
+        val list = load(ctx)
+        if (list.none { it.groupId.isEmpty() }) return
+        save(ctx, list.map { if (it.groupId.isEmpty()) it.copy(groupId = groupId) else it }.toMutableList())
     }
 
     private fun notifyListeners() = main.post { listeners.forEach { it() } }
@@ -68,6 +89,7 @@ object MessageStore {
                 val o = arr.getJSONObject(i)
                 list.add(
                     Message(
+                        o.optString("group", ""),
                         o.getString("id"), o.getLong("time"), o.getString("text"),
                         o.optInt("priority", 3), o.optBoolean("mine", false),
                         o.optBoolean("urgent", o.optInt("priority", 3) >= 5)
@@ -84,7 +106,7 @@ object MessageStore {
         val arr = JSONArray()
         list.forEach {
             arr.put(
-                JSONObject().put("id", it.id).put("time", it.time).put("text", it.text)
+                JSONObject().put("group", it.groupId).put("id", it.id).put("time", it.time).put("text", it.text)
                     .put("priority", it.priority).put("mine", it.mine).put("urgent", it.urgent)
             )
         }

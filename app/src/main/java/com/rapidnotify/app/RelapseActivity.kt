@@ -297,13 +297,15 @@ class RelapseActivity : AppCompatActivity() {
 
     private fun timeOf(millis: Long) = DateFormat.getTimeFormat(this).format(Date(millis))
 
+    /** Sends the update to every group that uses the relapse tracker. */
     private fun notifyGroup(text: String) {
-        if (!Prefs.isConfigured(this)) {
-            toast("Saved. (No group topic set, so the group was not notified.)"); return
+        val targets = Groups.all(this).filter { it.trackerEnabled(this) && it.isConfigured(this) }
+        if (targets.isEmpty()) {
+            toast("Saved. (No group uses the tracker, so nobody was notified.)"); return
         }
         // Normal priority on purpose: relapse updates should not sound like an emergency.
-        Sender.sendAsync(this, text, Ntfy.PRIORITY_DEFAULT, "calendar")
-        toast("Saved — group notified")
+        targets.forEach { Sender.sendAsync(this, it, text, Ntfy.PRIORITY_DEFAULT, "calendar") }
+        toast(if (targets.size == 1) "Saved \u2014 group notified" else "Saved \u2014 ${targets.size} groups notified")
     }
 
     private fun pickDate(title: String, initial: LocalDate?, onPicked: (LocalDate) -> Unit) {

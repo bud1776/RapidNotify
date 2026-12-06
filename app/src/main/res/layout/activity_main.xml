@@ -22,6 +22,24 @@
         android:textSize="14sp"
         android:visibility="gone" />
 
+    <!-- Only shown when there is more than one group. -->
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/group_picker_layout"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="2dp"
+        android:hint="Group"
+        android:visibility="gone">
+
+        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+            android:id="@+id/group_picker"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="none" />
+    </com.google.android.material.textfield.TextInputLayout>
+
     <TextView
         android:id="@+id/status"
         android:layout_width="match_parent"

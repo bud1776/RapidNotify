@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory app:title="Privacy" app:iconSpaceReserved="false">
+        <Preference
+            app:key="pin"
+            app:title="PIN lock"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="Backup" app:iconSpaceReserved="false">
+        <Preference
+            app:key="export"
+            app:title="Export settings &amp; data"
+            app:summary="Saves a JSON file with every group's settings (including access tokens) and last 24 hours of messages, plus your relapse history and verses. Your PIN is not included."
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="Reliability" app:iconSpaceReserved="false">
+        <Preference
+            app:key="battery"
+            app:title="Background delivery"
+            app:iconSpaceReserved="false" />
+        <Preference
+            app:key="notif_settings"
+            app:title="Notification sounds &amp; channels"
+            app:summary="Change the alert sound, or hide the “Connection status” notification"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="About" app:iconSpaceReserved="false">
+        <Preference
+            app:key="version"
+            app:title="Version"
+            app:selectable="false"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

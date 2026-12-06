@@ -57,27 +57,37 @@ object Notifier {
         nm.createNotificationChannels(listOf(urgent, messages, silent, service))
     }
 
-    private fun openAppIntent(ctx: Context): PendingIntent =
-        PendingIntent.getActivity(
-            ctx, 0,
-            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+    private fun openAppIntent(ctx: Context, group: Group? = null): PendingIntent {
+        val i = Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        group?.let { i.putExtra(MainActivity.EXTRA_GROUP, it.id) }
+        return PendingIntent.getActivity(
+            ctx, group?.id?.hashCode() ?: 0, i,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+    }
 
-    fun showMessage(ctx: Context, m: Message) {
+    fun showMessage(ctx: Context, group: Group, m: Message) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
 
         val urgent = m.urgent
         val snoozed = Prefs.isSnoozed(ctx)
-        val masked = Prefs.mask(ctx)
+        val masked = group.mask(ctx)
         val channel = when {
             snoozed -> CH_SILENT
             urgent -> CH_URGENT
             else -> CH_MESSAGES
         }
-        val title = if (urgent) "🚨 Urgent alert" else "RapidNotify"
+        // With several groups, say which one (unless the group hides message details).
+        val groupLabel = if (!masked && Groups.count(ctx) > 1) group.name(ctx) else null
+        val title = when {
+            urgent && groupLabel != null -> "🚨 Urgent · $groupLabel"
+            urgent -> "🚨 Urgent alert"
+            groupLabel != null -> groupLabel
+            else -> "RapidNotify"
+        }
         val text = if (masked) "New alert — open the app to view" else m.text
 
         val publicVersion = NotificationCompat.Builder(ctx, channel)
@@ -95,7 +105,7 @@ object Notifier {
             .setWhen(m.time)
             .setShowWhen(true)
             .setAutoCancel(true)
-            .setContentIntent(openAppIntent(ctx))
+            .setContentIntent(openAppIntent(ctx, group))
             // CATEGORY_MESSAGE (not ALARM) so Do Not Disturb's "allow alarms" doesn't let it through.
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(if (snoozed) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
@@ -104,7 +114,7 @@ object Notifier {
             .build()
 
         try {
-            NotificationManagerCompat.from(ctx).notify(m.id.hashCode(), n)
+            NotificationManagerCompat.from(ctx).notify((group.id + m.id).hashCode(), n)
         } catch (_: SecurityException) {
         }
     }

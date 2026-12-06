@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.InputType
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.view.HapticFeedbackConstants
@@ -23,23 +24,28 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import com.rapidnotify.app.Prefs.onboarded
 import java.util.Date
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var toolbar: MaterialToolbar
     private lateinit var alertButton: MaterialButton
     private lateinit var sendButton: MaterialButton
     private lateinit var input: TextInputEditText
@@ -51,12 +57,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lockedView: TextView
     private lateinit var trackerTile: TextView
     private lateinit var versesTile: TextView
+    private lateinit var groupPickerLayout: View
+    private lateinit var groupPicker: MaterialAutoCompleteTextView
     private lateinit var adapter: MessageAdapter
     private val main = Handler(Looper.getMainLooper())
     private var sending = false
 
     private val onMessages: () -> Unit = { refreshMessages() }
     private val onStatus: () -> Unit = { refreshStatus() }
+    private val onGroups: () -> Unit = { refreshAll() }
+
+    /** The group the main screen is showing and sending to. */
+    private val group: Group get() = Groups.current(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -68,7 +80,8 @@ class MainActivity : AppCompatActivity() {
             v.setPadding(b.left, b.top, b.right, b.bottom)
             insets
         }
-        setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
+        toolbar = findViewById(R.id.toolbar)
+        setSupportActionBar(toolbar)
 
         alertButton = findViewById(R.id.alert_button)
         sendButton = findViewById(R.id.send_button)
@@ -79,6 +92,11 @@ class MainActivity : AppCompatActivity() {
         list = findViewById(R.id.list)
         emptyView = findViewById(R.id.empty)
         lockedView = findViewById(R.id.locked)
+        groupPickerLayout = findViewById(R.id.group_picker_layout)
+        groupPicker = findViewById(R.id.group_picker)
+        groupPicker.setOnItemClickListener { _, _, pos, _ ->
+            Groups.all(this).getOrNull(pos)?.let { Groups.select(this, it) }
+        }
         trackerTile = findViewById(R.id.tracker_tile)
         versesTile = findViewById(R.id.verses_tile)
         // Both sections open the same way: a tile on the main screen, behind the PIN if one is set.
@@ -105,15 +123,27 @@ class MainActivity : AppCompatActivity() {
             refreshSnooze()
         }
         lockedView.setOnClickListener { Dialogs.askPin(this) { refreshMessages() } }
-        status.setOnClickListener { if (!Prefs.isConfigured(this)) openSettings() }
+        status.setOnClickListener { if (!group.isConfigured(this)) openGroupSettings() }
 
+        selectFromIntent(intent)
         if (!onboarded) onboard()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        selectFromIntent(intent)
+    }
+
+    /** A tapped notification opens the group it came from. */
+    private fun selectFromIntent(i: Intent?) {
+        Groups.get(this, i?.getStringExtra(EXTRA_GROUP))?.let { Groups.select(this, it) }
     }
 
     override fun onResume() {
         super.onResume()
         MessageStore.addListener(onMessages)
         ListenerService.addStatusListener(onStatus)
+        Groups.addListener(onGroups)
         ListenerService.start(this)
         refreshAll()
     }
@@ -121,28 +151,40 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         MessageStore.removeListener(onMessages)
         ListenerService.removeStatusListener(onStatus)
+        Groups.removeListener(onGroups)
         super.onPause()
     }
 
     private fun refreshAll() {
+        refreshGroupPicker()
         refreshStatus()
         refreshSnooze()
         refreshMessages()
-        preview.text = if (Prefs.isConfigured(this))
-            "Sends: “${Prefs.withName(this, Prefs.emergencyMessage(this))}”"
+        val g = group
+        preview.text = if (g.isConfigured(this))
+            "Sends: “${g.withName(this, g.emergencyMessage(this))}”"
         else ""
     }
 
+    /** With one group the screen looks exactly as before; with more, a dropdown switches between them. */
+    private fun refreshGroupPicker() {
+        val groups = Groups.all(this)
+        groupPickerLayout.visibility = if (groups.size > 1) View.VISIBLE else View.GONE
+        if (groups.size <= 1) return
+        groupPicker.setSimpleItems(groups.map { it.name(this) }.toTypedArray())
+        groupPicker.setText(group.name(this), false)
+    }
+
     private fun refreshStatus() {
-        if (!Prefs.isConfigured(this)) {
+        val g = group
+        if (!g.isConfigured(this)) {
             status.text = "⚙️  No group topic set — tap here to set up"
             status.setTextColor(ContextCompat.getColor(this, R.color.alert_red))
             return
         }
-        status.setTextColor(
-            ContextCompat.getColor(this, if (ListenerService.connected) R.color.ok_green else R.color.muted)
-        )
-        status.text = (if (ListenerService.connected) "●  " else "○  ") + ListenerService.status
+        val st = ListenerService.status(g.id)
+        status.setTextColor(ContextCompat.getColor(this, if (st.connected) R.color.ok_green else R.color.muted))
+        status.text = (if (st.connected) "●  " else "○  ") + st.text
     }
 
     private fun refreshSnooze() {
@@ -160,11 +202,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshMessages() {
         val locked = PinLock.isLocked(this)
-        val lock = "\uD83D\uDD12"
-        trackerTile.visibility = if (Prefs.showTracker(this)) View.VISIBLE else View.GONE
-        trackerTile.text = tileText("\uD83D\uDDD3\uFE0F  Recovery", if (locked) lock else RelapseActivity.summary(this))
-        versesTile.text = tileText("\uD83D\uDCD6  Verses", if (locked) lock else "Read & save")
-        val msgs = MessageStore.all(this)
+        val lock = "🔒"
+        trackerTile.visibility = if (group.trackerEnabled(this)) View.VISIBLE else View.GONE
+        trackerTile.text = tileText("🗓️  Recovery", if (locked) lock else RelapseActivity.summary(this))
+        versesTile.text = tileText("📖  Verses", if (locked) lock else "Read & save")
+        val msgs = MessageStore.forGroup(this, group.id)
         lockedView.visibility = if (locked) View.VISIBLE else View.GONE
         list.visibility = if (locked) View.GONE else View.VISIBLE
         emptyView.visibility = if (!locked && msgs.isEmpty()) View.VISIBLE else View.GONE
@@ -183,16 +225,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendEmergency() {
         if (sending) return
-        if (!Prefs.isConfigured(this)) {
+        val g = group
+        if (!g.isConfigured(this)) {
             Toast.makeText(this, "Set your group topic first", Toast.LENGTH_SHORT).show()
-            openSettings(); return
+            openGroupSettings(); return
         }
         sending = true
         alertButton.isEnabled = false
         alertButton.text = "SENDING…"
         val app = applicationContext
         Thread {
-            val r = Sender.sendEmergency(app)
+            val r = Sender.sendEmergency(app, g)
             main.post { showResult(r) }
         }.start()
     }
@@ -219,15 +262,16 @@ class MainActivity : AppCompatActivity() {
     private fun sendTyped() {
         val text = input.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return
-        if (!Prefs.isConfigured(this)) {
+        val g = group
+        if (!g.isConfigured(this)) {
             Toast.makeText(this, "Set your group topic first", Toast.LENGTH_SHORT).show()
-            openSettings(); return
+            openGroupSettings(); return
         }
         input.setText("")
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(input.windowToken, 0)
         val app = applicationContext
         Thread {
-            val r = Sender.send(app, text, urgent = false)
+            val r = Sender.send(app, g, text, urgent = false)
             main.post {
                 Toast.makeText(
                     this,
@@ -251,7 +295,7 @@ class MainActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_snooze -> Dialogs.snooze(this) { refreshSnooze() }
-            R.id.action_settings -> openSettings()
+            R.id.action_settings -> showSettingsMenu()
             R.id.action_clear -> {
                 if (PinLock.isLocked(this)) Dialogs.askPin(this) { confirmClear() } else confirmClear()
             }
@@ -260,18 +304,60 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
+    /** The gear icon offers: Global settings, Group settings, Add group. */
+    private fun showSettingsMenu() {
+        val anchor = toolbar.findViewById<View>(R.id.action_settings) ?: toolbar
+        PopupMenu(this, anchor).apply {
+            menu.add(0, 1, 0, "Global settings")
+            menu.add(0, 2, 1, "Group settings")
+            menu.add(0, 3, 2, "Add group")
+            setOnMenuItemClickListener {
+                when (it.itemId) {
+                    1 -> openGlobalSettings()
+                    2 -> openGroupSettings()
+                    3 -> addGroup()
+                }
+                true
+            }
+            show()
+        }
+    }
+
     private fun confirmClear() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Clear message history?")
-            .setPositiveButton("Clear") { _, _ -> MessageStore.clear(this) }
+            .setTitle("Clear this group's message history?")
+            .setPositiveButton("Clear") { _, _ -> MessageStore.clear(this, group.id) }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun openSettings() {
-        Dialogs.askPin(this, "Enter PIN to open settings") {
-            startActivity(Intent(this, SettingsActivity::class.java))
+    private fun openGlobalSettings() = Dialogs.askPin(this, "Enter PIN to open settings") {
+        startActivity(SettingsActivity.global(this))
+    }
+
+    private fun openGroupSettings() = Dialogs.askPin(this, "Enter PIN to open settings") {
+        startActivity(SettingsActivity.forGroup(this, group))
+    }
+
+    private fun addGroup() = Dialogs.askPin(this, "Enter PIN to add a group") {
+        val et = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            hint = "Group name, e.g. Family"
         }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(et) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Add group")
+            .setMessage("Next you'll enter the group's topic, or create a new one to share.")
+            .setView(box)
+            .setPositiveButton("Next") { _, _ ->
+                val name = et.text.toString().trim().ifEmpty { "Group ${Groups.count(this) + 1}" }
+                val g = Groups.create(this, name)
+                Groups.select(this, g)
+                startActivity(SettingsActivity.forGroup(this, g))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     // ---- First run ----
@@ -293,6 +379,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val EXTRA_GROUP = "group_id"
+
         fun isBatteryExempt(ctx: Context) =
             ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
 
@@ -332,7 +420,7 @@ private class MessageAdapter(ctx: Context) : ArrayAdapter<Message>(ctx, R.layout
         text.setTextColor(
             ContextCompat.getColor(context, if (urgent) R.color.alert_red else R.color.text_primary)
         )
-        val ago = DateUtils.getRelativeTimeSpanString(m.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+        val ago = DateUtils.getRelativeTimeSpanString(minOf(m.time, System.currentTimeMillis()), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
         val clock = DateFormat.getTimeFormat(context).format(Date(m.time))
         meta.text = buildString {
             if (urgent) append("🚨 URGENT · ")

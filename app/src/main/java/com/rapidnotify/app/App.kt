@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        Groups.ensure(this) // moves pre-1.3 single-group settings into the first group
         Notifier.createChannels(this)
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "watchdog", ExistingPeriodicWorkPolicy.KEEP,

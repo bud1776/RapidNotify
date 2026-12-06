@@ -32,7 +32,8 @@ object Dialogs {
 
     /** Asks for the current PIN; calls [onOk] if correct (or if no PIN is set). */
     fun askPin(ctx: Context, title: String = "Enter PIN", onOk: () -> Unit) {
-        if (!Prefs.hasPin(ctx)) { onOk(); return }
+        // Already unlocked this session (or no PIN set): go straight through.
+        if (!PinLock.isLocked(ctx)) { onOk(); return }
         val now = System.currentTimeMillis()
         if (now < lockedOutUntil) {
             Toast.makeText(ctx, "Too many attempts. Try again in ${(lockedOutUntil - now) / 1000 + 1}s", Toast.LENGTH_SHORT).show()

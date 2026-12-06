@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <PreferenceCategory app:title="Group" app:iconSpaceReserved="false">
+        <EditTextPreference
+            app:key="group_name"
+            app:title="Group name"
+            app:dialogMessage="Only shown on this phone, to tell your groups apart. It is never shown on the home screen widget."
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="You" app:iconSpaceReserved="false">
         <EditTextPreference
             app:key="username"
             app:title="Your name"
-            app:dialogMessage="Shown in front of every message you send, e.g. “Alex: …”"
+            app:dialogMessage="Shown in front of every message you send to this group, e.g. “Alex: …”"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
@@ -14,19 +22,19 @@
             app:key="emergency_message"
             app:title="Alert message"
             app:defaultValue="URGENT - I need help now!"
-            app:dialogMessage="Sent instantly when you tap the big button or the home screen widget."
+            app:dialogMessage="Sent instantly when you tap the big button or this group's home screen widget."
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="Home screen" app:iconSpaceReserved="false">
         <Preference
             app:key="add_widget"
-            app:title="Add alert widget to home screen"
-            app:summary="A round one-tap button that sends your alert without opening the app"
+            app:title="Add alert widget for this group"
+            app:summary="A round one-tap button that sends this group's alert without opening the app. It doesn't show the group name."
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
-    <PreferenceCategory app:title="Group (ntfy)" app:iconSpaceReserved="false">
+    <PreferenceCategory app:title="Connection (ntfy)" app:iconSpaceReserved="false">
         <EditTextPreference
             app:key="topic"
             app:title="Group topic"
@@ -40,7 +48,7 @@
         <Preference
             app:key="share"
             app:title="Share group settings"
-            app:summary="Send the server and topic to group members"
+            app:summary="Send the group name, server and topic to group members"
             app:iconSpaceReserved="false" />
         <EditTextPreference
             app:key="server"
@@ -59,49 +67,25 @@
         <SwitchPreferenceCompat
             app:key="mask"
             app:title="Hide message text in notifications"
-            app:summary="You'll get a generic “New alert” notification; open the app to read it"
+            app:summary="You'll get a generic “New alert” notification without the message or group name; open the app to read it"
             app:defaultValue="false"
-            app:iconSpaceReserved="false" />
-        <Preference
-            app:key="pin"
-            app:title="PIN lock"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="Relapse tracker" app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
             app:key="show_tracker"
-            app:title="Show relapse tracker"
-            app:summary="The Recovery tile on the main screen. Logging or editing a relapse notifies the group."
+            app:title="Use relapse tracker with this group"
+            app:summary="Shows the Recovery tile while this group is selected, and sends this group an update when you log, correct or remove a relapse"
             app:defaultValue="true"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
-    <PreferenceCategory app:title="Backup" app:iconSpaceReserved="false">
+    <PreferenceCategory app:title="Danger zone" app:iconSpaceReserved="false">
         <Preference
-            app:key="export"
-            app:title="Export settings &amp; data"
-            app:summary="Saves a JSON file with all settings (including access token), relapse history, verses and the last 24 hours of messages. Your PIN is not included."
-            app:iconSpaceReserved="false" />
-    </PreferenceCategory>
-
-    <PreferenceCategory app:title="Reliability" app:iconSpaceReserved="false">
-        <Preference
-            app:key="battery"
-            app:title="Background delivery"
-            app:iconSpaceReserved="false" />
-        <Preference
-            app:key="notif_settings"
-            app:title="Notification sounds &amp; channels"
-            app:summary="Change the alert sound, or hide the “Connection status” notification"
-            app:iconSpaceReserved="false" />
-    </PreferenceCategory>
-
-    <PreferenceCategory app:title="About" app:iconSpaceReserved="false">
-        <Preference
-            app:key="version"
-            app:title="Version"
-            app:selectable="false"
+            app:key="delete_group"
+            app:title="Delete this group"
+            app:summary="Removes this group, its settings and its messages from this phone. Other members are not affected."
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 </PreferenceScreen>
